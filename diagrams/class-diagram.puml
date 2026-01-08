@@ -1,0 +1,231 @@
+@startuml TicTacToe Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+
+' Enums
+enum PieceType {
+    X
+    O
+    EMPTY
+    + getSymbol(): char
+}
+
+enum GameStatus {
+    NOT_STARTED
+    IN_PROGRESS
+    X_WINS
+    O_WINS
+    DRAW
+}
+
+enum PlayerType {
+    HUMAN
+    COMPUTER
+}
+
+' Player Interface and Implementations
+interface Player {
+    + getName(): String
+    + getPieceType(): PieceType
+    + getPlayerType(): PlayerType
+    + makeMove(board: Board): int[]
+}
+
+class HumanPlayer implements Player {
+    - name: String
+    - pieceType: PieceType
+    + HumanPlayer(name: String, pieceType: PieceType)
+    + getName(): String
+    + getPieceType(): PieceType
+    + getPlayerType(): PlayerType
+    + makeMove(board: Board): int[]
+}
+
+class ComputerPlayer implements Player {
+    - name: String
+    - pieceType: PieceType
+    - strategy: MoveStrategy
+    + ComputerPlayer(name: String, pieceType: PieceType, strategy: MoveStrategy)
+    + getName(): String
+    + getPieceType(): PieceType
+    + getPlayerType(): PlayerType
+    + makeMove(board: Board): int[]
+}
+
+' Move Strategy Interface
+interface MoveStrategy {
+    + getNextMove(board: Board, pieceType: PieceType): int[]
+}
+
+class RandomMoveStrategy implements MoveStrategy {
+    - random: Random
+    + getNextMove(board: Board, pieceType: PieceType): int[]
+}
+
+class SmartMoveStrategy implements MoveStrategy {
+    + getNextMove(board: Board, pieceType: PieceType): int[]
+    - findWinningMove(board: Board, pieceType: PieceType): int[]
+}
+
+class MinimaxStrategy implements MoveStrategy {
+    + getNextMove(board: Board, pieceType: PieceType): int[]
+    - minimax(board: Board, depth: int, isMaximizing: boolean, piece: PieceType): int
+}
+
+' Board Class
+class Board {
+    - size: int
+    - grid: PieceType[][]
+    - moveCount: int
+    + Board(size: int)
+    + isValidMove(row: int, col: int): boolean
+    + isEmpty(row: int, col: int): boolean
+    + placePiece(row: int, col: int, piece: PieceType): boolean
+    + getPiece(row: int, col: int): PieceType
+    + isFull(): boolean
+    + getAvailableMoves(): List<int[]>
+    + checkWin(piece: PieceType): boolean
+    + copy(): Board
+    + getSize(): int
+    + display(): void
+    - checkRows(piece: PieceType): boolean
+    - checkColumns(piece: PieceType): boolean
+    - checkDiagonals(piece: PieceType): boolean
+}
+
+' Game State (Memento)
+class GameState {
+    - boardState: PieceType[][]
+    - currentPlayerIndex: int
+    - status: GameStatus
+    - moveNumber: int
+    + getBoardState(): PieceType[][]
+    + getCurrentPlayerIndex(): int
+    + getStatus(): GameStatus
+    + getMoveNumber(): int
+}
+
+' Move Record
+class MoveRecord {
+    - player: Player
+    - row: int
+    - col: int
+    - timestamp: long
+    + getPlayer(): Player
+    + getRow(): int
+    + getCol(): int
+    + getTimestamp(): long
+}
+
+' Game Event Listener (Observer)
+interface GameEventListener {
+    + onGameStart(players: Player[], boardSize: int): void
+    + onMove(player: Player, row: int, col: int): void
+    + onInvalidMove(player: Player, row: int, col: int): void
+    + onWin(winner: Player): void
+    + onDraw(): void
+    + onGameEnd(status: GameStatus): void
+}
+
+class ConsoleGameLogger implements GameEventListener {
+    + onGameStart(players: Player[], boardSize: int): void
+    + onMove(player: Player, row: int, col: int): void
+    + onInvalidMove(player: Player, row: int, col: int): void
+    + onWin(winner: Player): void
+    + onDraw(): void
+    + onGameEnd(status: GameStatus): void
+}
+
+' Game Factory
+class GameFactory {
+    + {static} createStandardGame(p1: String, p2: String): TicTacToeGame
+    + {static} createGameVsComputer(name: String, strategy: MoveStrategy): TicTacToeGame
+    + {static} createLargeGame(p1: String, p2: String, size: int): TicTacToeGame
+    + {static} createComputerVsComputer(s1: MoveStrategy, s2: MoveStrategy): TicTacToeGame
+}
+
+' Main Game Class
+class TicTacToeGame {
+    - board: Board
+    - players: Player[]
+    - currentPlayerIndex: int
+    - status: GameStatus
+    - winner: Player
+    - moveHistory: List<MoveRecord>
+    - stateHistory: List<GameState>
+    - listeners: List<GameEventListener>
+    + TicTacToeGame(boardSize: int, player1: Player, player2: Player)
+    + addListener(listener: GameEventListener): void
+    + removeListener(listener: GameEventListener): void
+    + startGame(): void
+    + makeMove(row: int, col: int): boolean
+    + playGame(): void
+    + undoLastMove(): boolean
+    + getBoard(): Board
+    + getCurrentPlayer(): Player
+    + getStatus(): GameStatus
+    + getWinner(): Player
+    + getMoveHistory(): List<MoveRecord>
+    + displayMoveHistory(): void
+}
+
+' Relationships
+Player "1" -- "1" PieceType
+Player "1" -- "1" PlayerType
+ComputerPlayer "1" --> "1" MoveStrategy : uses
+
+Board "1" *-- "*" PieceType : contains
+TicTacToeGame "1" *-- "1" Board : has
+TicTacToeGame "1" *-- "2" Player : manages
+TicTacToeGame "1" o-- "*" MoveRecord : tracks
+TicTacToeGame "1" o-- "*" GameState : maintains
+TicTacToeGame "1" o-- "*" GameEventListener : notifies
+TicTacToeGame "1" -- "1" GameStatus
+
+GameFactory ..> TicTacToeGame : creates
+GameFactory ..> Player : creates
+
+' Design Pattern Notes
+note right of TicTacToeGame
+  <b>Observer Pattern</b>
+  Notifies listeners of game events
+
+  <b>Memento Pattern</b>
+  Saves game state history
+end note
+
+note right of MoveStrategy
+  <b>Strategy Pattern</b>
+  Different algorithms for
+  computer moves:
+  - Random
+  - Smart (heuristic)
+  - Minimax (optimal)
+end note
+
+note right of Player
+  <b>Strategy Pattern</b>
+  Polymorphic player behavior
+  for Human and Computer
+end note
+
+note right of GameFactory
+  <b>Factory Pattern</b>
+  Simplifies game creation
+  with various configurations
+end note
+
+note right of GameState
+  <b>Memento Pattern</b>
+  Captures game state for
+  undo/replay functionality
+end note
+
+note right of Board
+  <b>Extensible Design</b>
+  Supports any NxN board size
+  Win checking works for any size
+end note
+
+@enduml
